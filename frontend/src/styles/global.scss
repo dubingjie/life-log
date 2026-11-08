@@ -1,0 +1,156 @@
+@use './themes.scss';
+
+* {
+  margin: 0;
+  padding: 0;
+  box-sizing: border-box;
+}
+
+html {
+  font-size: 16px;
+}
+
+body {
+  font-family: var(--font-body);
+  font-size: 16px;
+  line-height: 1.9;
+  color: var(--color-text);
+  background-color: var(--color-bg);
+  /* 旧纸质感（全部作为背景，永远在内容之下）：
+     1-3 大面积暖色云斑做旧  4 边缘暗角  5 纸纤维颗粒（真实纹理图） */
+  background-image:
+    radial-gradient(1200px 800px at 12% -5%, rgba(166, 124, 82, 0.09), transparent 62%),
+    radial-gradient(1000px 760px at 95% 105%, rgba(139, 115, 85, 0.1), transparent 60%),
+    radial-gradient(720px 520px at 82% 8%, rgba(184, 145, 60, 0.05), transparent 62%),
+    radial-gradient(ellipse 90% 80% at 50% 45%, transparent 58%, rgba(58, 50, 41, 0.055) 100%),
+    url('/paper-grain.png');
+  background-repeat: repeat, repeat, repeat, repeat, repeat;
+  background-attachment: fixed;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  transition: background-color 0.3s ease, color 0.3s ease;
+}
+
+/* 首页木桌场景：整窗换浅色松木桌面（由 Dashboard 挂载时加类） */
+body.desk-mode {
+  background:
+    linear-gradient(rgba(243, 238, 226, 0.38), rgba(243, 238, 226, 0.38)),
+    #ddcfae url('/textures/wood-desk-light.jpg') center / cover fixed;
+}
+
+::selection {
+  background: var(--color-accent-soft);
+  color: var(--color-accent);
+}
+
+// 细滚动条，贴近纸感
+::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+::-webkit-scrollbar-thumb {
+  background: var(--color-line);
+  border-radius: 4px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: var(--color-text-2);
+}
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+h1,
+h2,
+h3,
+.serif {
+  font-family: var(--font-serif);
+  font-weight: 400;
+  letter-spacing: 0.02em;
+}
+
+.mono,
+time,
+.num {
+  font-family: var(--font-mono);
+}
+
+a {
+  color: inherit;
+  text-decoration: none;
+}
+
+img {
+  display: block;
+  max-width: 100%;
+}
+
+button {
+  font-family: inherit;
+  cursor: pointer;
+}
+
+// 纸张颗粒：透明度极低，铺在内容下层，绝不压文字
+.paper-grain {
+  position: relative;
+}
+.paper-grain::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  opacity: 0.06;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='120'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2'/%3E%3C/filter%3E%3Crect width='120' height='120' filter='url(%23n)'/%3E%3C/svg%3E");
+  z-index: 0;
+}
+
+// 纸卡片：全站唯一允许圆角的容器
+.paper-card {
+  background: var(--color-card);
+  border: 1px solid var(--color-line);
+  border-radius: var(--radius-card);
+  padding: 24px;
+  box-shadow:
+    0 1px 2px rgba(58, 50, 41, 0.04),
+    0 4px 14px rgba(58, 50, 41, 0.05);
+  transition: transform 0.16s ease, border-color 0.16s ease;
+}
+.paper-card.hoverable:hover {
+  transform: translateY(-2px);
+  border-color: var(--color-text-2);
+}
+
+// 照片：6px 暖白边、2px 圆角、轻微阴影
+.photo-frame {
+  border: var(--photo-border) solid var(--color-photo-white);
+  border-radius: 2px;
+  box-shadow: 0 2px 8px rgba(58, 50, 41, 0.08);
+  background: var(--color-photo-white);
+}
+
+// 印章标签：方角、双线、微倾斜
+.stamp {
+  display: inline-block;
+  padding: 6px 14px;
+  border: 1px solid var(--color-accent);
+  outline: 1px solid var(--color-accent);
+  outline-offset: 2px;
+  color: var(--color-accent);
+  background: var(--color-accent-soft);
+  letter-spacing: 0.1em;
+  transform: rotate(-1.5deg);
+  font-family: var(--font-serif);
+}
+
+// 页面切换：淡入 + 横向位移 12px（翻页感）
+.fade-slide-enter-active,
+.fade-slide-leave-active {
+  transition: opacity 0.4s ease, transform 0.4s ease;
+}
+.fade-slide-enter-from {
+  opacity: 0;
+  transform: translateX(12px);
+}
+.fade-slide-leave-to {
+  opacity: 0;
+  transform: translateX(-12px);
+}

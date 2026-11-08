@@ -1,0 +1,36 @@
+services:
+  mysql:
+    image: mysql:8.0
+    environment:
+      MYSQL_ROOT_PASSWORD: ${DB_ROOT_PWD}
+      MYSQL_DATABASE: memory
+      MYSQL_USER: memory
+      MYSQL_PASSWORD: ${DB_PWD}
+    volumes:
+      - ./data/mysql:/var/lib/mysql
+      - ./sql/init.sql:/docker-entrypoint-initdb.d/init.sql:ro
+    command: --character-set-server=utf8mb4 --collation-server=utf8mb4_unicode_ci
+    restart: always
+
+  backend:
+    build: ./backend
+    depends_on: [mysql]
+    environment:
+      DB_URL: mysql+aiomysql://memory:${DB_PWD}@mysql:3306/memory
+      SESSION_DAYS: 7
+      COOKIE_SECURE: "true"
+      ENV: prod
+    volumes:
+      - ./data/storage:/app/storage
+    restart: always
+
+  nginx:
+    image: nginx:alpine
+    ports: ["80:80", "443:443"]
+    volumes:
+      - ./frontend/dist:/usr/share/nginx/html:ro
+      - ./data/storage:/data/uploads:ro
+      - ./nginx/conf.d:/etc/nginx/conf.d:ro
+      - ./nginx/certs:/etc/nginx/certs:ro
+    depends_on: [backend]
+    restart: always

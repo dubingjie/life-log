@@ -1,0 +1,133 @@
+// ============================================================
+// 四套主题 × 明暗两态
+// 只切换 CSS 变量，不改布局。切换方式：<html data-theme="archive" data-mode="light">
+// archive 色板取自《界面视觉说明文档》1.2；其余三套在统一变量结构上派生
+// ============================================================
+
+// 分类色：全站统一，不随主题变化（暗色下微调亮度）
+:root {
+  --cat-life: #626c59;   // 生活 · 暗橄榄
+  --cat-study: #94a8be;  // 学习 · 雾蓝
+  --cat-self: #a65c41;   // 自我 · 砖红
+  --cat-growth: #b8913c; // 成长 · 土黄
+  --cat-work: #8b7355;   // 作品 · 赭棕
+
+  --font-serif: 'Noto Serif SC', 'Noto Serif CJK SC', 'Source Han Serif SC', 'Songti SC', 'STSong', 'SimSun', serif;
+  --font-body: 'Songti SC', 'STSong', 'Noto Serif SC', 'Noto Serif CJK SC', 'SimSun', serif;
+  --font-mono: 'JetBrains Mono', 'Sarasa Mono SC', 'Courier New', monospace;
+
+  --radius-card: 12px; // 只有卡片允许圆角
+  --photo-border: 6px; // 照片暖白边
+}
+
+// ---------- 复古档案 archive ----------
+:root[data-theme='archive'][data-mode='light'] {
+  --color-bg: #f2ede4;
+  --color-bg-deep: #e8e1d5;
+  --color-card: #fbf7ee;
+  --color-text: #3a3229;
+  --color-text-2: #7a6b5c;
+  --color-line: #d6cdbf;
+  --color-accent: #a65c41;
+  --color-accent-deep: #8e4c35;
+  --color-accent-soft: rgba(166, 92, 65, 0.1);
+  --color-photo-white: #fffdf8;
+  --color-mask: rgba(242, 237, 228, 0.7);
+}
+:root[data-theme='archive'][data-mode='dark'] {
+  --color-bg: #262019;
+  --color-bg-deep: #1e1913;
+  --color-card: #2e2720;
+  --color-text: #e6ded0;
+  --color-text-2: #a3947f;
+  --color-line: #453b2f;
+  --color-accent: #c07b5e;
+  --color-accent-deep: #d08b6d;
+  --color-accent-soft: rgba(192, 123, 94, 0.16);
+  --color-photo-white: #efe9dc;
+  --color-mask: rgba(30, 25, 19, 0.7);
+}
+
+// ---------- 奶油手账 cream ----------
+:root[data-theme='cream'][data-mode='light'] {
+  --color-bg: #fffdf7;
+  --color-bg-deep: #f7f0e1;
+  --color-card: #fffaf0;
+  --color-text: #594a40;
+  --color-text-2: #97826f;
+  --color-line: #eadfc9;
+  --color-accent: #c17a52;
+  --color-accent-deep: #a96744;
+  --color-accent-soft: rgba(193, 122, 82, 0.1);
+  --color-photo-white: #fffefb;
+  --color-mask: rgba(255, 253, 247, 0.7);
+}
+:root[data-theme='cream'][data-mode='dark'] {
+  --color-bg: #28221d;
+  --color-bg-deep: #201b16;
+  --color-card: #322a23;
+  --color-text: #ece3d5;
+  --color-text-2: #ac9b87;
+  --color-line: #4a3f33;
+  --color-accent: #d08a63;
+  --color-accent-deep: #de9a74;
+  --color-accent-soft: rgba(208, 138, 99, 0.16);
+  --color-photo-white: #f2ecdf;
+  --color-mask: rgba(32, 27, 22, 0.7);
+}
+
+// ---------- 极简文艺 minimal ----------
+:root[data-theme='minimal'][data-mode='light'] {
+  --color-bg: #fafaf8;
+  --color-bg-deep: #f0efeb;
+  --color-card: #fdfcf9;
+  --color-text: #33312e;
+  --color-text-2: #8b8880;
+  --color-line: #e3e1da;
+  --color-accent: #6e6257;
+  --color-accent-deep: #584e44;
+  --color-accent-soft: rgba(110, 98, 87, 0.08);
+  --color-photo-white: #fefefa;
+  --color-mask: rgba(250, 250, 248, 0.7);
+}
+:root[data-theme='minimal'][data-mode='dark'] {
+  --color-bg: #1d1d1c;
+  --color-bg-deep: #161615;
+  --color-card: #252524;
+  --color-text: #e4e2dd;
+  --color-text-2: #9a978f;
+  --color-line: #3a3936;
+  --color-accent: #b0a695;
+  --color-accent-deep: #c2b9a9;
+  --color-accent-soft: rgba(176, 166, 149, 0.14);
+  --color-photo-white: #eae7e0;
+  --color-mask: rgba(22, 22, 21, 0.7);
+}
+
+// ---------- 几何清爽 geometric ----------
+:root[data-theme='geometric'][data-mode='light'] {
+  --color-bg: #eef2f4;
+  --color-bg-deep: #e2eaee;
+  --color-card: #f8fafb;
+  --color-text: #2e3a42;
+  --color-text-2: #6f8290;
+  --color-line: #d3dde2;
+  --color-accent: #3e6e8e;
+  --color-accent-deep: #31597a;
+  --color-accent-soft: rgba(62, 110, 142, 0.1);
+  --color-photo-white: #fdfeff;
+  --color-mask: rgba(238, 242, 244, 0.7);
+}
+:root[data-theme='geometric'][data-mode='dark'] {
+  --color-bg: #1b242b;
+  --color-bg-deep: #141c22;
+  --color-card: #222d36;
+  --color-text: #dde7ec;
+  --color-text-2: #8ba0ad;
+  --color-line: #36444e;
+  --color-accent: #6ba3c4;
+  --color-accent-deep: #7fb2d1;
+  --color-accent-soft: rgba(107, 163, 196, 0.16);
+  --color-photo-white: #e6edf1;
+  --color-mask: rgba(20, 28, 34, 0.7);
+}
