@@ -28,6 +28,10 @@ const MODES = [
   { key: 'dark', label: '夜读' },
   { key: 'auto', label: '跟随系统' },
 ]
+const HOME_STYLES = [
+  { key: 'desk', label: '案头', desc: '木桌与档案柜的拟物场景 · 整套界面' },
+  { key: 'classic', label: '册页', desc: '像翻开的一页档案册 · 平面卡片整套界面' },
+]
 
 const settings = ref(null)
 const categories = ref([])
@@ -122,7 +126,45 @@ onMounted(async () => {
       <!-- 外观与主题 -->
       <template v-if="activeMenu === 'appearance'">
         <h2 class="section-title serif">主题</h2>
-        <div class="theme-grid">
+        <h3 class="group-title">布景</h3>
+        <div class="home-style-grid">
+          <div
+            v-for="h in HOME_STYLES"
+            :key="h.key"
+            class="theme-card"
+            :class="{ active: themeStore.homeStyle === h.key }"
+            @click="themeStore.setHomeStyle(h.key); showToast()"
+          >
+            <div class="theme-preview" :class="`home-preview-${h.key}`">
+              <template v-if="h.key === 'desk'">
+                <div class="hp-desk-bar" />
+                <div class="hp-desk-body">
+                  <div class="hp-desk-cabinet" />
+                  <div class="hp-desk-cards">
+                    <i /><i /><i />
+                  </div>
+                </div>
+              </template>
+              <template v-else>
+                <div class="hp-cls-body">
+                  <div class="hp-cls-side" />
+                  <div class="hp-cls-main">
+                    <div class="hp-cls-title" />
+                    <div class="hp-cls-window">
+                      <i /><i /><i /><i />
+                    </div>
+                  </div>
+                </div>
+              </template>
+              <span v-if="themeStore.homeStyle === h.key" class="in-use">在用</span>
+            </div>
+            <p class="theme-name">{{ h.label }}</p>
+            <p class="theme-desc">{{ h.desc }}</p>
+          </div>
+        </div>
+
+        <h3 class="group-title">纯色</h3>
+        <div class="theme-grid" :class="{ 'group-disabled': themeStore.homeStyle === 'desk' }">
           <div
             v-for="t in THEMES"
             :key="t.key"
@@ -142,9 +184,12 @@ onMounted(async () => {
             <p class="theme-desc">{{ t.desc }}</p>
           </div>
         </div>
+        <p v-if="themeStore.homeStyle === 'desk'" class="group-hint">
+          案头自带配色，纯色仅在册页布景下可用。
+        </p>
 
         <h2 class="section-title serif">明暗</h2>
-        <div class="mode-row">
+        <div class="mode-row" :class="{ 'group-disabled': themeStore.homeStyle === 'desk' }">
           <button
             v-for="m in MODES"
             :key="m.key"
@@ -155,6 +200,9 @@ onMounted(async () => {
             {{ m.label }}
           </button>
         </div>
+        <p v-if="themeStore.homeStyle === 'desk'" class="group-hint">
+          案头是固定的白天桌面，明暗仅在册页布景下可用。
+        </p>
 
         <h2 class="section-title serif">编辑器字号</h2>
         <div class="mode-row">
@@ -340,6 +388,21 @@ onMounted(async () => {
 .section-title:first-child {
   margin-top: 0;
 }
+.group-title {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  font-size: 14px;
+  font-weight: 400;
+  letter-spacing: 0.2em;
+  color: var(--color-text-2);
+  margin: 28px 0 16px;
+}
+.group-title::after {
+  content: '';
+  flex: 1;
+  border-top: 1px dashed var(--color-line);
+}
 
 /* 主题卡 */
 .theme-grid {
@@ -414,10 +477,111 @@ onMounted(async () => {
   margin-top: 4px;
 }
 
+/* 首页风格预览卡 */
+.home-style-grid {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 20px;
+  max-width: 460px;
+}
+.home-preview-desk,
+.home-preview-classic {
+  background: #efe9dc;
+}
+.hp-desk-bar {
+  height: 14px;
+  background: #7a7e61;
+}
+.hp-desk-body {
+  display: flex;
+  gap: 8px;
+  padding: 10px;
+  height: calc(100% - 14px);
+  background: linear-gradient(rgba(243, 238, 226, 0.5), rgba(243, 238, 226, 0.5)), #ddcfae;
+}
+.hp-desk-cabinet {
+  width: 30px;
+  border-radius: 4px;
+  background: #6d7156;
+  box-shadow: 2px 3px 5px rgba(60, 50, 35, 0.35);
+}
+.hp-desk-cards {
+  flex: 1;
+  display: flex;
+  align-items: center;
+}
+.hp-desk-cards i {
+  width: 34px;
+  height: 52px;
+  margin-right: -6px;
+  border-radius: 3px;
+  background: #f8f3e6;
+  border: 1px solid #d6cdbf;
+  box-shadow: 3px 4px 6px rgba(60, 50, 35, 0.3);
+}
+.hp-desk-cards i:nth-child(2) {
+  transform: rotate(2deg);
+}
+.hp-desk-cards i:nth-child(3) {
+  transform: rotate(-2deg);
+}
+.hp-cls-body {
+  display: flex;
+  gap: 10px;
+  padding: 12px;
+  height: 100%;
+}
+.hp-cls-side {
+  width: 34px;
+  border-radius: 5px;
+  background: #7a7e61;
+}
+.hp-cls-main {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.hp-cls-title {
+  width: 60%;
+  height: 12px;
+  border-radius: 2px;
+  background: #b8ad97;
+}
+.hp-cls-window {
+  flex: 1;
+  display: flex;
+  gap: 5px;
+  align-items: center;
+  padding: 6px;
+  border-radius: 5px;
+  background: #fbf7ee;
+  border: 1px solid #d6cdbf;
+}
+.hp-cls-window i {
+  flex: 1;
+  height: 70%;
+  border-radius: 3px;
+  background: #e5ddcb;
+  border: 1px solid #d6cdbf;
+}
+
 .mode-row {
   display: flex;
   gap: 12px;
   margin-bottom: 16px;
+}
+
+/* 案头布景下：纯色/明暗不可用 */
+.group-disabled {
+  opacity: 0.45;
+  pointer-events: none;
+  filter: saturate(0.6);
+}
+.group-hint {
+  font-size: 13px;
+  color: var(--color-text-2);
+  margin: 4px 0 8px;
 }
 .mode-chip {
   border: 1px solid var(--color-line);

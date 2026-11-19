@@ -4,12 +4,14 @@ import { useRoute, useRouter } from 'vue-router'
 
 // 右侧时间索引：对齐原型图 1 —— 年份 + 当年照片 + 记录注脚 + 底部分类签
 import { dashboardApi, metaApi } from '../../api'
+import { useThemeStore } from '../../stores/theme'
 
 const route = useRoute()
 const router = useRouter()
+const themeStore = useThemeStore()
 const collapsed = ref(localStorage.getItem('rail_collapsed') === '1')
-// 首页木桌场景：面板压更厚的投影
-const onDesk = computed(() => route.path === '/')
+// 首页木桌场景：面板压更厚的投影（仅案头布景的首页）
+const onDesk = computed(() => route.path === '/' && themeStore.homeStyle === 'desk')
 
 function syncDefault() {
   if (localStorage.getItem('rail_collapsed') === null) {

@@ -4,10 +4,12 @@ import { computed, onMounted, ref } from 'vue'
 import { useRoute } from 'vue-router'
 
 import { dashboardApi } from '../../api'
+import { useThemeStore } from '../../stores/theme'
 
 const route = useRoute()
+const themeStore = useThemeStore()
 const summary = ref(null)
-const onDesk = computed(() => route.path === '/')
+const onDesk = computed(() => route.path === '/' && themeStore.homeStyle === 'desk')
 
 onMounted(async () => {
   try {

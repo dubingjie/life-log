@@ -131,3 +131,20 @@
   --color-photo-white: #e6edf1;
   --color-mask: rgba(20, 28, 34, 0.7);
 }
+
+// ---------- 布景：案头 ----------
+// 案头是完整主题：自带木桌纸感配色（取 archive 浅色），忽略纯色主题与明暗模式。
+// 选择器与上方主题规则同优先级，靠文件末尾的位置生效；存量的纯色/明暗偏好保留不生效。
+:root[data-ui='desk'][data-mode] {
+  --color-bg: #f2ede4;
+  --color-bg-deep: #e8e1d5;
+  --color-card: #fbf7ee;
+  --color-text: #3a3229;
+  --color-text-2: #7a6b5c;
+  --color-line: #d6cdbf;
+  --color-accent: #a65c41;
+  --color-accent-deep: #8e4c35;
+  --color-accent-soft: rgba(166, 92, 65, 0.1);
+  --color-photo-white: #fffdf8;
+  --color-mask: rgba(242, 237, 228, 0.7);
+}
