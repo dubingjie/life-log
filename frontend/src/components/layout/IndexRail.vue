@@ -10,8 +10,8 @@ const route = useRoute()
 const router = useRouter()
 const themeStore = useThemeStore()
 const collapsed = ref(localStorage.getItem('rail_collapsed') === '1')
-// 首页木桌场景：面板压更厚的投影（仅案头布景的首页）
-const onDesk = computed(() => route.path === '/' && themeStore.homeStyle === 'desk')
+// 案头布景：全站面板压更厚的纸质投影
+const onDesk = computed(() => themeStore.homeStyle === 'desk')
 
 function syncDefault() {
   if (localStorage.getItem('rail_collapsed') === null) {

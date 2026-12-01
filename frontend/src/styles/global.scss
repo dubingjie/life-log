@@ -31,8 +31,8 @@ body {
   transition: background-color 0.3s ease, color 0.3s ease;
 }
 
-/* 首页木桌场景：整窗换浅色松木桌面（由 Dashboard 挂载时加类） */
-body.desk-mode {
+/* 案头布景：整站铺浅色松木桌面（由 data-ui 驱动，册页不受影响） */
+html[data-ui='desk'] body {
   background:
     linear-gradient(rgba(243, 238, 226, 0.38), rgba(243, 238, 226, 0.38)),
     #ddcfae url('/textures/wood-desk-light.jpg') center / cover fixed;

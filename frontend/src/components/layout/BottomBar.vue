@@ -9,7 +9,7 @@ import { useThemeStore } from '../../stores/theme'
 const route = useRoute()
 const themeStore = useThemeStore()
 const summary = ref(null)
-const onDesk = computed(() => route.path === '/' && themeStore.homeStyle === 'desk')
+const onDesk = computed(() => themeStore.homeStyle === 'desk')
 
 onMounted(async () => {
   try {

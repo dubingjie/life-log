@@ -12,12 +12,10 @@ const summary = ref(null)
 const records = ref([])
 
 onMounted(async () => {
-  document.body.classList.add('desk-mode')
   summary.value = await dashboardApi.summary()
   const data = await recordApi.list({ page_size: 12 })
   records.value = data.list
 })
-onBeforeUnmount(() => document.body.classList.remove('desk-mode'))
 
 // ---------- 桌面卡片带（拖拽轮播） ----------
 const viewportRef = ref(null)

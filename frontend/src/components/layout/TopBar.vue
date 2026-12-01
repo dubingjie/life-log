@@ -23,8 +23,8 @@ const NAV = [
 
 const shrunk = ref(false)
 const avatarOpen = ref(false)
-// 首页是木桌场景，顶栏换成深色木质半透明（仅案头布景的首页）
-const onDesk = computed(() => route.path === '/' && themeStore.homeStyle === 'desk')
+// 案头布景：全站顶栏换成灰绿（设计方案 3）
+const onDesk = computed(() => themeStore.homeStyle === 'desk')
 
 function onScroll() {
   shrunk.value = window.scrollY > 80
