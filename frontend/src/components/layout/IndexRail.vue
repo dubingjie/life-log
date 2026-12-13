@@ -84,7 +84,13 @@ onBeforeUnmount(() => window.removeEventListener('resize', syncDefault))
             <div v-if="y.cover" class="year-photo">
               <img :src="y.cover" loading="lazy" alt="" />
             </div>
-            <p v-for="t in y.titles" :key="t" class="year-note">{{ t }}</p>
+            <p
+              v-for="t in y.titles"
+              :key="t.id ?? t"
+              class="year-note"
+              :class="{ link: t.id }"
+              @click.stop="t.id && router.push(`/records/${t.id}`)"
+            >{{ t.title ?? t }}</p>
           </div>
         </div>
         <p v-if="!years.some((y) => y.count)" class="rail-hint">
@@ -287,6 +293,13 @@ onBeforeUnmount(() => window.removeEventListener('resize', syncDefault))
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+.year-note.link {
+  cursor: pointer;
+}
+.year-note.link:hover {
+  color: var(--color-accent);
+  opacity: 1;
 }
 .year-note::before {
   content: '· ';

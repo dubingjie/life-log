@@ -1055,12 +1055,30 @@ const expandedPhotos = computed(() => {
   background: var(--color-accent);
 }
 
+.timeline-page,
+.track-wrap {
+  overflow-x: clip;
+}
+
 @media (max-width: 1280px) {
   .timeline-page {
+    margin: -24px -20px 0;
     padding: 0 20px;
   }
   .vertical-view {
     padding-right: 0;
+  }
+}
+
+@media (max-width: 1024px) {
+  .toolbar {
+    height: auto;
+    flex-wrap: wrap;
+    gap: 10px;
+    padding: 12px 0;
+  }
+  .track-wrap {
+    overflow: hidden;
   }
 }
 </style>

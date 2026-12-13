@@ -15,6 +15,8 @@ router = APIRouter(prefix="/search", tags=["search"], dependencies=[Depends(get_
 
 def _highlight(text: str, keyword: str, span: int = 30) -> str:
     plain = text or ""
+    if not keyword:
+        return plain[: span * 2]
     idx = plain.find(keyword)
     if idx < 0:
         return plain[: span * 2]
@@ -41,8 +43,9 @@ async def search(
     db: AsyncSession = Depends(get_db),
 ):
     keyword = q.strip()
-    if not keyword:
-        raise param_error("请输入搜索关键词")
+    has_filter = any((category_id, tag_id, mood, start_date, end_date))
+    if not keyword and not has_filter:
+        raise param_error("请输入搜索关键词或选择筛选条件")
     like = f"%{keyword}%"
     items: list[dict] = []
 
@@ -102,14 +105,14 @@ async def search(
                 covers.setdefault(p.record_id, storage.url(p.thumbnail_path or p.original_path))
         for r in records:
             cat = cats.get(r.category_id)
-            hit_text = r.title if keyword in r.title else make_excerpt(r.content, 200)
+            hit_text = r.title if keyword and keyword in r.title else make_excerpt(r.content, 200)
             items.append(
                 {
                     "type": "record",
                     "id": r.id,
                     "title": r.title or make_excerpt(r.content, 24),
                     "highlight": _highlight(
-                        hit_text if keyword in hit_text else make_excerpt(r.content, 200), keyword
+                        hit_text if keyword and keyword in hit_text else make_excerpt(r.content, 200), keyword
                     ),
                     "thumbnail_path": covers.get(r.id),
                     "category": {"id": cat.id, "name": cat.name} if cat else None,
@@ -117,7 +120,7 @@ async def search(
                 }
             )
 
-    if type in ("work", "all"):
+    if keyword and type in ("work", "all"):
         works = (
             (
                 await db.execute(
@@ -149,7 +152,7 @@ async def search(
                 }
             )
 
-    if type in ("media", "all"):
+    if keyword and type in ("media", "all"):
         medias = (
             (
                 await db.execute(
@@ -181,7 +184,7 @@ async def search(
                 }
             )
 
-    if type in ("photo", "all"):
+    if keyword and type in ("photo", "all"):
         photos = (
             (
                 await db.execute(

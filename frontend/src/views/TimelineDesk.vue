@@ -1,6 +1,6 @@
 <script setup>
-// P2 记忆时间线 · 案头版：桌面上摊开的纸卡带（对照原型图 2）
-// 交互逻辑与册页版一致（拖拽惯性 / 日·月·年缩放 / 展开卡），另加底部细滑块联动
+// P2 记忆时间线 · 案头版：节点线（默认，一条线 + 图钉节点 + 上下展开）/ 卡片带 / 纵向台账
+// 三种视图的拖拽惯性、滑块、密度跳转共用同一套轨道物理
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 
@@ -12,7 +12,7 @@ const route = useRoute()
 const router = useRouter()
 
 // ---------- 工具条状态 ----------
-const view = ref('horizontal') // horizontal | vertical
+const view = ref('line') // line | ribbon | vertical
 const granularity = ref('day') // day | month | year
 const filterPhoto = ref(false)
 const filterText = ref(false)
@@ -53,21 +53,58 @@ function resetAndFetch() {
 
 // ---------- 轨道布局 ----------
 const groups = computed(() => groupRecords(records.value, granularity.value))
-const track = computed(() => buildTrack(groups.value))
-const totalWidth = computed(() => track.value.totalWidth)
+
+// 卡片带：固定宽度平铺
+const ribbonTrack = computed(() => buildTrack(groups.value))
+
+// 节点线：节点间距与真实时间间隔成正比（有上下限）
+const LINE_PX = { day: 26, month: 10, year: 90 }
+function buildLineTrack(list) {
+  const nodes = []
+  let x = 60
+  let prevDate = null
+  let prevYear = null
+  let cardIndex = 0
+  for (const g of list) {
+    if (prevDate) {
+      const days = Math.max((Date.parse(prevDate) - Date.parse(g.date)) / 86400000, 0)
+      const span = granularity.value === 'day' ? days : granularity.value === 'month' ? days / 7 : days / 30
+      x += clamp(span * LINE_PX[granularity.value], 120, 340)
+    }
+    const year = g.date.slice(0, 4)
+    if (prevYear !== null && year !== prevYear) {
+      nodes.push({ x, w: 120, type: 'sep', yearLabel: year })
+      x += 200
+    }
+    // 卡片上下侧按顺序严格交替，保证同侧相邻卡不会撞车
+    nodes.push({ x, w: 0, type: 'card', group: g, side: cardIndex % 2 === 0 ? 'up' : 'down' })
+    cardIndex += 1
+    prevDate = g.date
+    prevYear = year
+  }
+  return { nodes, totalWidth: x + 160 }
+}
+const lineTrack = computed(() => buildLineTrack(groups.value))
+
+const activeNodes = computed(() =>
+  view.value === 'line' ? lineTrack.value.nodes : ribbonTrack.value.nodes,
+)
+const totalWidth = computed(() =>
+  view.value === 'line' ? lineTrack.value.totalWidth : ribbonTrack.value.totalWidth,
+)
 
 const viewport = ref(null)
 const viewportW = ref(1200)
 const offset = ref(0) // 0 = 最新（此刻）
-const tilt = ref(0) // 拖动时卡片倾斜角（-2~2°）
+const tilt = ref(0) // 卡片带拖动时的倾斜角（-2~2°）
 const dragging = ref(false)
 
 const renderRange = computed(() =>
-  visibleRange(track.value.nodes, offset.value, viewportW.value),
+  visibleRange(activeNodes.value, offset.value, viewportW.value),
 )
 const visibleNodes = computed(() => {
   const [s, e] = renderRange.value
-  return track.value.nodes.slice(s, e + 1)
+  return activeNodes.value.slice(s, e + 1)
 })
 
 // ---------- 拖拽与惯性 ----------
@@ -87,7 +124,6 @@ function setOffset(value) {
 function onPointerDown(e) {
   if (expandedGroup.value) return
   cancelInertia()
-  dragging.value = true
   dragState = {
     startX: e.clientX,
     lastX: e.clientX,
@@ -107,8 +143,11 @@ function onPointerMove(e) {
   dragState.lastT = now
   if (Math.abs(e.clientX - dragState.startX) > 4 && !dragState.moved) {
     dragState.moved = true
+    dragging.value = true
     viewport.value.setPointerCapture(e.pointerId)
   }
+  // 未确认拖拽前（如点击时的抖动）不更新位移和摆动
+  if (!dragState.moved) return
   setOffset(rubberBand(offset.value - dx, -120, maxOffset() + 120))
   tilt.value = clamp(-dragState.velocity * 0.4, -2, 2)
 }
@@ -189,27 +228,35 @@ function maybePrefetch() {
 const cursorLabel = ref('')
 function updateCursor() {
   const center = offset.value + viewportW.value / 2
-  const node = track.value.nodes.find((n) => n.type === 'card' && n.x + n.w >= center)
+  const node = activeNodes.value.find((n) => n.type === 'card' && n.x + n.w >= center)
   if (node) cursorLabel.value = node.group.date.slice(0, 7).replace('-', ' · ')
 }
 
-// ---------- 展开卡片 ----------
+// ---------- 节点线 ----------
+// 注意：对象存进 ref 会被包成响应式代理，=== 比较会失败，展开态一律用稳定 key 比较
+const gkey = (g) => g.key ?? g.records[0].id
+
+// ---------- 展开卡片（详情浮层） ----------
 const expandedGroup = ref(null)
+const expandedKey = ref(null)
 const expandedPhotoIndex = ref(0)
 let suppressClick = false
 
 function onCardClick(group) {
   if (suppressClick) return
-  if (granularity.value !== 'day') {
+  if (view.value === 'ribbon' && granularity.value !== 'day') {
+    // 卡片带的年/月格点击 = 向下钻取
     granularity.value = granularity.value === 'year' ? 'month' : 'day'
     return
   }
   expandedGroup.value = group
+  expandedKey.value = gkey(group)
   expandedPhotoIndex.value = 0
 }
 
 function collapse() {
   expandedGroup.value = null
+  expandedKey.value = null
 }
 
 async function goDetail(group) {
@@ -218,7 +265,7 @@ async function goDetail(group) {
 
 // ---------- 键盘 ----------
 function onKeydown(e) {
-  if (view.value !== 'horizontal') return
+  if (view.value === 'vertical') return
   if (e.key === 'Escape') collapse()
   if (e.key === 'Home') {
     e.preventDefault()
@@ -276,7 +323,7 @@ const LEVEL_A = [0.25, 0.45, 0.65, 0.85, 1]
 
 function jumpMonth(month) {
   const target = `${densityYear.value}-${String(month).padStart(2, '0')}`
-  const node = track.value.nodes.find(
+  const node = activeNodes.value.find(
     (n) => n.type === 'card' && n.group.date.startsWith(target),
   )
   if (node) {
@@ -288,11 +335,11 @@ function jumpMonth(month) {
 
 // 细滑块：拖动 / 点按定位，与轨道联动
 const seekRef = ref(null)
+const seeking = ref(false)
 const seekRatio = computed(() => {
   const max = maxOffset()
   return max ? clamp(offset.value / max, 0, 1) : 0
 })
-let seeking = false
 
 function seekTo(e) {
   const rect = seekRef.value.getBoundingClientRect()
@@ -301,22 +348,22 @@ function seekTo(e) {
   setOffset(clamp(r * maxOffset(), 0, maxOffset()))
 }
 function onSeekDown(e) {
-  seeking = true
+  seeking.value = true
   seekRef.value.setPointerCapture(e.pointerId)
   seekTo(e)
 }
 function onSeekMove(e) {
-  if (seeking) seekTo(e)
+  if (seeking.value) seekTo(e)
 }
 function onSeekUp() {
-  seeking = false
+  seeking.value = false
 }
 function pageBy(dir) {
   cancelInertia()
   animateOffset(clamp(offset.value + dir * viewportW.value * 0.6, 0, maxOffset()))
 }
 
-// 卡片摆放角度（按位置确定性伪随机，-1.2° ~ 1.2°）
+// 卡片带卡片的摆放角度（按位置确定性伪随机，-1.2° ~ 1.2°）
 function rotOf(x) {
   return (((Math.round(x / 7) % 24) + 24) % 24 - 12) / 10
 }
@@ -366,7 +413,7 @@ onBeforeUnmount(() => {
 
 function jumpYear(year) {
   const target = `${year}-`
-  const node = track.value.nodes.find((n) => n.type === 'card' && n.group.date.startsWith(target))
+  const node = activeNodes.value.find((n) => n.type === 'card' && n.group.date.startsWith(target))
   if (node) animateOffset(Math.max(node.x - viewportW.value / 2, 0))
   else if (hasMore.value) fetchNext().then(() => jumpYear(year))
 }
@@ -400,7 +447,8 @@ const expandedPhotos = computed(() => {
     <!-- 工具条：牛皮纸标签 -->
     <div class="toolbar">
       <div class="seg">
-        <button :class="{ active: view === 'horizontal' }" @click="view = 'horizontal'">横向</button>
+        <button :class="{ active: view === 'line' }" @click="view = 'line'">节点</button>
+        <button :class="{ active: view === 'ribbon' }" @click="view = 'ribbon'">卡片</button>
         <button :class="{ active: view === 'vertical' }" @click="view = 'vertical'">纵向</button>
       </div>
       <div class="seg">
@@ -424,12 +472,12 @@ const expandedPhotos = computed(() => {
       <div class="cursor mono">{{ cursorLabel }}</div>
     </div>
 
-    <!-- 横向：桌面上的纸卡带 -->
-    <div v-if="view === 'horizontal'" class="track-wrap">
+    <!-- 横向视图（节点线 / 卡片带共用轨道物理） -->
+    <div v-if="view !== 'vertical'" class="track-wrap">
       <div
         ref="viewport"
         class="track-viewport"
-        :class="{ dragging, dimmed: expandedGroup }"
+        :class="{ dragging }"
         @pointerdown="onPointerDown"
         @pointermove="onPointerMove"
         @pointerup="onPointerUp"
@@ -444,12 +492,12 @@ const expandedPhotos = computed(() => {
           <button class="btn-brass" @click="router.push('/write')">写第一条</button>
         </div>
 
+        <!-- 卡片带 -->
         <div
-          v-else
+          v-else-if="view === 'ribbon'"
           class="track-inner"
           :style="{ transform: `translate3d(${-offset}px, -50%, 0) rotateY(${tilt}deg)` }"
         >
-          <!-- 灰绿胶片条：上下两条，衬托卡片 -->
           <div class="film-strip top" :style="{ width: totalWidth + 'px' }" />
           <div class="film-strip bottom" :style="{ width: totalWidth + 'px' }" />
 
@@ -464,7 +512,7 @@ const expandedPhotos = computed(() => {
             <div
               v-else
               class="tl-card"
-              :class="[granularity, { expanded: expandedGroup === node.group }]"
+              :class="[granularity, { expanded: expandedKey === gkey(node.group) }]"
               :style="{ left: node.x + 'px', width: node.w + 'px', '--rot': rotOf(node.x) + 'deg' }"
               @click="onCardClick(node.group)"
             >
@@ -485,12 +533,50 @@ const expandedPhotos = computed(() => {
             </div>
           </template>
         </div>
+
+        <!-- 节点线：人生轨迹式，卡片上下交替常驻，钉在线上 -->
+        <div
+          v-else
+          class="track-inner line-mode"
+          :style="{ transform: `translate3d(${-offset}px, -50%, 0)`, '--swing': (tilt * 1.2).toFixed(2) + 'deg' }"
+        >
+          <div class="tl-line" :style="{ width: totalWidth + 'px' }" />
+
+          <template v-for="node in visibleNodes" :key="node.type === 'sep' ? 'sep-' + node.yearLabel : node.group.key ?? node.group.records[0].id">
+            <div
+              v-if="node.type === 'sep'"
+              class="year-sep"
+              :style="{ left: node.x + 'px', width: node.w + 'px' }"
+            >
+              <span class="year-sep-label serif">{{ node.yearLabel }}</span>
+            </div>
+            <div
+              v-else
+              class="tl-node"
+              :class="[node.side, granularity]"
+              :style="{ left: node.x + 'px', '--nrot': rotOf(node.x) * 0.7 + 'deg' }"
+              @click="onCardClick(node.group)"
+            >
+              <span class="node-pin" :class="{ multi: node.group.count > 1 }" />
+              <span class="node-thread" />
+              <span class="node-date mono">{{ node.group.label }}</span>
+              <div class="node-card">
+                <div class="mini-cover">
+                  <img v-if="node.group.cover" :src="node.group.cover.thumbnail_path" loading="lazy" alt="" />
+                  <div v-else class="mini-empty serif">{{ node.group.title?.slice(0, 10) || ' ' }}</div>
+                </div>
+                <p class="mini-title">{{ node.group.title || '（无题）' }}</p>
+                <span v-if="node.group.count > 1" class="node-count mono">{{ node.group.count }}</span>
+              </div>
+            </div>
+          </template>
+        </div>
       </div>
 
       <!-- 回到今天 -->
       <button v-if="offset > 600" class="back-today" @click="backToToday">回到今天</button>
 
-      <!-- 月度密度：右下角小纸签（原型图 2 的目录角柱图） -->
+      <!-- 月度密度：右下角小纸签 -->
       <div v-if="density" class="density-tag">
         <span class="density-tag-year mono">{{ density.year }}</span>
         <div class="density-bars">
@@ -577,12 +663,13 @@ const expandedPhotos = computed(() => {
       </div>
     </div>
 
-    <!-- 底部：细滑块（原型图 2：细线 + 圆钮 + 两端小箭头） -->
-    <div v-if="view === 'horizontal'" class="seek-row">
+    <!-- 底部：细滑块 -->
+    <div v-if="view !== 'vertical'" class="seek-row">
       <button class="seek-btn" @click="pageBy(-1)">‹</button>
       <div
         ref="seekRef"
         class="seek-track"
+        :class="{ seeking }"
         @pointerdown="onSeekDown"
         @pointermove="onSeekMove"
         @pointerup="onSeekUp"
@@ -591,7 +678,7 @@ const expandedPhotos = computed(() => {
         <div class="seek-line" />
         <div
           class="seek-knob"
-          :style="{ left: `calc(${(seekRatio * 100).toFixed(2)}% + ${(8 - seekRatio * 16).toFixed(2)}px)` }"
+          :style="{ left: `calc(${(seekRatio * 100).toFixed(2)}% + ${(9 - seekRatio * 18).toFixed(2)}px)` }"
         />
       </div>
       <button class="seek-btn" @click="pageBy(1)">›</button>
@@ -657,6 +744,13 @@ const expandedPhotos = computed(() => {
   transition: all 0.16s ease;
   cursor: pointer;
 }
+.seg button:hover:not(.active) {
+  background: rgba(166, 92, 65, 0.12);
+  color: #4a3f30;
+}
+.seg button:active:not(.active) {
+  transform: translateY(1px);
+}
 .seg button.active {
   background: #a65c41;
   color: #fdf6e6;
@@ -681,6 +775,11 @@ const expandedPhotos = computed(() => {
     inset 0 1px 0 rgba(255, 255, 255, 0.5);
   cursor: pointer;
 }
+.chip:hover:not(.active) {
+  background: rgba(166, 92, 65, 0.1);
+  color: #4a3f30;
+  transform: translateY(-1px);
+}
 .chip.active {
   background: #a65c41;
   border-color: #a65c41;
@@ -695,9 +794,13 @@ const expandedPhotos = computed(() => {
   font-family: var(--font-body);
   border-radius: 4px;
   outline: none;
+  cursor: pointer;
   box-shadow:
     2px 3px 6px rgba(90, 70, 45, 0.2),
     inset 0 1px 0 rgba(255, 255, 255, 0.5);
+}
+.cat-select:hover {
+  background: #f4ecda;
 }
 .cursor {
   margin-left: auto;
@@ -713,7 +816,7 @@ const expandedPhotos = computed(() => {
     inset 0 1px 0 rgba(255, 255, 255, 0.5);
 }
 
-/* ================= 纸卡带 ================= */
+/* ================= 轨道 ================= */
 .track-wrap {
   position: relative;
   flex: 1;
@@ -730,9 +833,6 @@ const expandedPhotos = computed(() => {
 .track-viewport.dragging {
   cursor: grabbing;
 }
-.track-viewport.dimmed .track-inner {
-  filter: blur(1.5px) contrast(0.6) brightness(1.02);
-}
 
 .track-inner {
   position: absolute;
@@ -743,7 +843,7 @@ const expandedPhotos = computed(() => {
   will-change: transform;
 }
 
-/* 灰绿胶片条：上下两条连续横贯，卡片压在上面 */
+/* 灰绿胶片条（卡片带视图） */
 .film-strip {
   position: absolute;
   left: 0;
@@ -768,7 +868,7 @@ const expandedPhotos = computed(() => {
   transform: rotate(0.12deg);
 }
 
-/* 纸卡 */
+/* 卡片带纸卡 */
 .tl-card {
   position: absolute;
   top: 40px;
@@ -802,7 +902,10 @@ const expandedPhotos = computed(() => {
   top: 130px;
 }
 .tl-card.expanded {
-  visibility: hidden;
+  /* 渐隐而非瞬间消失，避免点击时卡片闪没再出现的跳变 */
+  opacity: 0;
+  transition: opacity 0.18s ease;
+  pointer-events: none;
 }
 
 /* 分类标签：探出卡片顶部的彩色小签 */
@@ -914,6 +1017,189 @@ const expandedPhotos = computed(() => {
   white-space: nowrap;
 }
 
+/* ================= 节点线视图（人生轨迹式） ================= */
+.tl-line {
+  position: absolute;
+  left: 0;
+  top: 50%;
+  height: 3px;
+  transform: translateY(-50%);
+  border-radius: 2px;
+  background: linear-gradient(180deg, #9c8259, #7a6240);
+  box-shadow:
+    2px 3px 5px rgba(50, 38, 22, 0.35),
+    0 1px 0 rgba(255, 250, 235, 0.3);
+}
+
+/* 节点：锚点在线上，卡片上下交替挂在线两侧 */
+.tl-node {
+  position: absolute;
+  top: 50%;
+  width: 150px;
+  height: 0;
+  transform: translateX(-50%);
+  cursor: pointer;
+  z-index: 2;
+}
+/* 黄铜图钉 */
+.node-pin {
+  position: absolute;
+  left: 50%;
+  top: 0;
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  transform: translate(-50%, -50%);
+  background: radial-gradient(circle at 35% 28%, #dcae72, #8f6a3a 55%, #5f4628);
+  box-shadow:
+    2px 3px 5px rgba(10, 6, 3, 0.5),
+    inset 0 1px 2px rgba(255, 235, 200, 0.5);
+  z-index: 3;
+}
+.node-pin.multi {
+  width: 18px;
+  height: 18px;
+  background: radial-gradient(circle at 35% 28%, #c07b5e, #96543a 58%, #6e3d24);
+}
+/* 连接图钉和卡片的细线 */
+.node-thread {
+  position: absolute;
+  left: 50%;
+  width: 1px;
+  background: rgba(122, 98, 64, 0.65);
+}
+.tl-node.up .node-thread {
+  bottom: 7px;
+  height: 15px;
+}
+.tl-node.down .node-thread {
+  top: 7px;
+  height: 15px;
+}
+/* 日期：写在与卡片相对的一侧 */
+.node-date {
+  position: absolute;
+  left: 50%;
+  transform: translateX(-50%);
+  font-size: 11px;
+  color: #6e5f4a;
+  letter-spacing: 0.06em;
+  white-space: nowrap;
+}
+.tl-node.up .node-date {
+  top: 12px;
+}
+.tl-node.down .node-date {
+  bottom: 12px;
+}
+
+/* 常驻小卡 */
+.node-card {
+  position: absolute;
+  left: 50%;
+  width: 150px;
+  background: #f7f2e4;
+  border-radius: 3px;
+  padding: 6px 6px 8px;
+  box-shadow:
+    6px 9px 16px rgba(50, 38, 22, 0.32),
+    2px 3px 5px rgba(50, 38, 22, 0.22),
+    inset 0 0 0 1px rgba(120, 100, 70, 0.1);
+  /* 摆放角 + 拖动时的摆动角（挂饰感） */
+  transform: translateX(-50%) rotate(calc(var(--nrot, 0deg) + var(--swing, 0deg)));
+  transition: transform 0.24s ease-out, box-shadow 0.18s ease, filter 0.18s ease;
+}
+.tl-node.up .node-card {
+  bottom: 22px;
+}
+.tl-node.down .node-card {
+  top: 22px;
+}
+.tl-node:hover {
+  z-index: 30;
+}
+.tl-node:hover .node-card {
+  /*  hover 只加深投影、不提位移/缩放：点击时卡片不会因 hover 丢失而回弹晃动 */
+  box-shadow:
+    9px 14px 26px rgba(50, 38, 22, 0.42),
+    3px 5px 8px rgba(50, 38, 22, 0.28);
+  filter: brightness(1.03);
+}
+/* 拖动时卡片不响应悬停，摆动交给速度驱动 */
+.track-viewport.dragging .tl-node,
+.track-viewport.dragging .tl-card {
+  pointer-events: none;
+}
+.tl-node.month {
+  width: 112px;
+}
+.tl-node.month .node-card {
+  width: 112px;
+}
+.tl-node.year {
+  width: 84px;
+}
+.tl-node.year .node-card {
+  width: 84px;
+}
+
+.mini-cover {
+  height: 96px;
+  overflow: hidden;
+  border-radius: 2px;
+  box-shadow: inset 0 0 0 1px rgba(60, 45, 30, 0.14);
+}
+.tl-node.month .mini-cover {
+  height: 68px;
+}
+.tl-node.year .mini-cover {
+  height: 46px;
+}
+.mini-cover img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.mini-empty {
+  height: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: #e7dfca;
+  color: #8a7c66;
+  font-size: 12px;
+  text-align: center;
+  padding: 6px;
+}
+.mini-title {
+  margin-top: 6px;
+  font-size: 12px;
+  color: #4a3f30;
+  line-height: 1.4;
+  overflow: hidden;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+}
+.tl-node.month .mini-title,
+.tl-node.year .mini-title {
+  font-size: 11px;
+  -webkit-line-clamp: 1;
+}
+.node-count {
+  position: absolute;
+  top: -8px;
+  right: -6px;
+  background: #a65c41;
+  color: #fdf6e6;
+  font-size: 10px;
+  border-radius: 8px;
+  padding: 0 5px;
+  line-height: 15px;
+  box-shadow: 2px 2px 4px rgba(50, 38, 22, 0.3);
+  z-index: 2;
+}
+
 /* 空状态 */
 .empty-track {
   position: absolute;
@@ -992,17 +1278,19 @@ const expandedPhotos = computed(() => {
 
 /* ================= 展开态：拾起的纸卡 ================= */
 .expand-layer {
-  position: absolute;
+  position: fixed;
   inset: 0;
   display: flex;
   align-items: center;
   justify-content: center;
-  z-index: 40;
+  z-index: 140;
+  /* 柔和的纸色罩层，不用 blur，避免全屏涂抹感 */
+  background: rgba(238, 231, 216, 0.55);
 }
 .expand-card {
   position: relative;
   width: 480px;
-  max-height: 88%;
+  max-height: 88vh;
   background: url(/textures/card-paper.jpg) center / cover;
   border-radius: 4px;
   overflow: hidden;
@@ -1044,7 +1332,7 @@ const expandedPhotos = computed(() => {
 }
 .expand-photos {
   position: relative;
-  height: 300px;
+  height: 240px;
   background: #e4dcc8;
   flex-shrink: 0;
   margin: 14px 14px 0;
@@ -1103,6 +1391,10 @@ const expandedPhotos = computed(() => {
   color: #5a4c3a;
   line-height: 1.9;
   margin-bottom: 16px;
+  display: -webkit-box;
+  -webkit-line-clamp: 3;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
 }
 .expand-tags {
   display: flex;
@@ -1242,60 +1534,67 @@ const expandedPhotos = computed(() => {
   padding: 24px;
 }
 
-/* ================= 底部：细滑块 + 右下密度纸签 ================= */
+/* ================= 底部：细滑块 ================= */
 .seek-row {
   display: flex;
   align-items: center;
   gap: 20px;
-  height: 44px;
+  height: 48px;
   flex-shrink: 0;
   padding: 0 12px;
 }
 .seek-btn {
   border: none;
   background: transparent;
-  color: #6e5f4a;
-  font-size: 22px;
+  color: #5a4c3a;
+  font-size: 26px;
   font-family: var(--font-serif);
   cursor: pointer;
   flex-shrink: 0;
-  padding: 0 4px;
+  padding: 0 6px;
   line-height: 1;
-  transition: color 0.15s ease;
+  transition: color 0.15s ease, transform 0.15s ease;
 }
 .seek-btn:hover {
   color: #a65c41;
+  transform: scale(1.15);
 }
 .seek-track {
   position: relative;
   flex: 1;
-  height: 32px;
+  height: 36px;
   cursor: pointer;
   touch-action: none;
 }
 .seek-line {
   position: absolute;
-  left: 8px;
-  right: 8px;
+  left: 9px;
+  right: 9px;
   top: 50%;
-  height: 2px;
+  height: 4px;
   transform: translateY(-50%);
-  background: rgba(90, 70, 45, 0.45);
-  border-radius: 1px;
-  box-shadow: 0 1px 0 rgba(255, 250, 235, 0.35);
+  border-radius: 2px;
+  background: linear-gradient(180deg, #9c8259, #7a6240);
+  box-shadow:
+    2px 3px 5px rgba(50, 38, 22, 0.3),
+    0 1px 0 rgba(255, 250, 235, 0.35);
 }
 .seek-knob {
   position: absolute;
   top: 50%;
-  width: 16px;
-  height: 16px;
+  width: 20px;
+  height: 20px;
   border-radius: 50%;
   background: radial-gradient(circle at 35% 28%, #e0ba80, #96703f 55%, #634723);
   transform: translate(-50%, -50%);
   box-shadow:
-    2px 3px 6px rgba(10, 6, 3, 0.55),
+    3px 4px 8px rgba(10, 6, 3, 0.6),
     inset 0 1px 2px rgba(255, 240, 210, 0.5);
   pointer-events: none;
+  transition: transform 0.12s ease;
+}
+.seek-track.seeking .seek-knob {
+  transform: translate(-50%, -50%) scale(1.25);
 }
 
 /* 右下角逐月密度纸签 */
@@ -1418,6 +1717,12 @@ const expandedPhotos = computed(() => {
   .year-sep {
     top: 6px;
     height: 318px;
+  }
+  .node-card {
+    width: 124px;
+  }
+  .mini-cover {
+    height: 76px;
   }
   .density-tag {
     bottom: 6px;

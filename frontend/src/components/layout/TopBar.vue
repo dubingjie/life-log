@@ -23,6 +23,7 @@ const NAV = [
 
 const shrunk = ref(false)
 const avatarOpen = ref(false)
+const mobileOpen = ref(false)
 // 案头布景：全站顶栏换成灰绿（设计方案 3）
 const onDesk = computed(() => themeStore.homeStyle === 'desk')
 
@@ -45,11 +46,13 @@ function toggleMode() {
 
 function goAndClose(to) {
   avatarOpen.value = false
+  mobileOpen.value = false
   router.push(to)
 }
 
 async function doLogout() {
   avatarOpen.value = false
+  mobileOpen.value = false
   await userStore.logout()
   router.replace('/login')
 }
@@ -87,8 +90,26 @@ async function doLogout() {
           <path d="M12 4a8 8 0 0 0 0 16Z" fill="currentColor" stroke="none" />
         </svg>
       </button>
+      <div class="mobile-nav-wrap">
+        <button class="icon-btn mobile-nav-btn" title="页面菜单" @click="mobileOpen = !mobileOpen; avatarOpen = false">☰</button>
+        <div v-if="mobileOpen" class="mobile-menu">
+          <router-link
+            v-for="item in NAV"
+            :key="item.to"
+            :to="item.to"
+            class="menu-row"
+            :class="{ active: isActive(item.to) }"
+            @click="mobileOpen = false"
+          >
+            {{ item.label }}
+          </router-link>
+          <button class="menu-row" @click="goAndClose('/archive')">归档搜索</button>
+          <button class="menu-row" @click="goAndClose('/settings')">设置</button>
+          <button class="menu-row" @click="goAndClose('/recycle')">回收站</button>
+        </div>
+      </div>
       <div class="avatar-wrap">
-        <button class="avatar" title="我的" @click="avatarOpen = !avatarOpen">
+        <button class="avatar" title="我的" @click="avatarOpen = !avatarOpen; mobileOpen = false">
           {{ (userStore.user?.nickname || '我').slice(0, 1) }}
         </button>
         <transition name="fade">
@@ -287,6 +308,14 @@ async function doLogout() {
   opacity: 0;
 }
 
+.mobile-nav-wrap {
+  position: relative;
+}
+.mobile-nav-btn,
+.mobile-menu {
+  display: none;
+}
+
 @media (max-width: 1024px) {
   .topbar {
     padding: 0 20px;
@@ -294,6 +323,48 @@ async function doLogout() {
   }
   .main-nav {
     display: none;
+  }
+  .mobile-nav-btn {
+    display: flex;
+  }
+  .mobile-menu {
+    position: absolute;
+    top: 44px;
+    right: 0;
+    width: 184px;
+    max-height: 70vh;
+    overflow-y: auto;
+    padding: 8px;
+    flex-direction: column;
+    background: var(--color-card);
+    border: 1px solid var(--color-line);
+    border-radius: 8px;
+    box-shadow: 0 8px 24px rgba(58, 50, 41, 0.18);
+    z-index: 120;
+  }
+  .mobile-menu .menu-row {
+    display: block;
+    width: 100%;
+    text-decoration: none;
+  }
+  .mobile-menu .menu-row.active {
+    color: var(--color-accent);
+    background: var(--color-bg-deep);
+  }
+}
+
+@media (max-width: 480px) {
+  .topbar {
+    padding: 0 12px;
+  }
+  .brand {
+    gap: 8px;
+  }
+  .brand-name {
+    font-size: 17px;
+  }
+  .actions {
+    gap: 2px;
   }
 }
 </style>

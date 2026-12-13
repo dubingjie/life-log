@@ -25,7 +25,7 @@ request.interceptors.response.use(
       const userStore = useUserStore()
       userStore.clear()
       // 401 不弹提示，直接跳登录页
-      if (router.currentRoute.value.path !== '/login') {
+      if (userStore.checked && router.currentRoute.value.path !== '/login') {
         router.push({ path: '/login', query: { redirect: router.currentRoute.value.fullPath } })
       }
     }

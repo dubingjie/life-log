@@ -101,11 +101,11 @@ async def years(user_id: int = Depends(get_current_user), db: AsyncSession = Dep
             )
             .scalar_one_or_none()
         )
-        # 当年最近两条记录标题做注脚
+        # 当年最近两条记录做注脚（带 ID，可直接跳转详情）
         title_rows = (
             (
                 await db.execute(
-                    select(Record.title)
+                    select(Record.id, Record.title)
                     .where(
                         Record.user_id == user_id,
                         Record.is_deleted == 0,
@@ -118,7 +118,6 @@ async def years(user_id: int = Depends(get_current_user), db: AsyncSession = Dep
                     .limit(2)
                 )
             )
-            .scalars()
             .all()
         )
         result.append(
@@ -128,7 +127,7 @@ async def years(user_id: int = Depends(get_current_user), db: AsyncSession = Dep
                 "cover": storage.url(cover_row.thumbnail_path or cover_row.original_path)
                 if cover_row
                 else None,
-                "titles": list(title_rows),
+                "titles": [{"id": r[0], "title": r[1]} for r in title_rows],
             }
         )
     return ok({"list": result})
